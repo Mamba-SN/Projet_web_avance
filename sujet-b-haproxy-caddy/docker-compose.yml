@@ -1,0 +1,135 @@
+services:
+  haproxy:
+    image: haproxy:3.0-alpine
+    container_name: sujet-b-haproxy
+    ports:
+      - "8080:80"     # Entrée L7 HTTP
+      - "8443:443"    # Entrée L4 TCP/TLS Passthrough vers Caddy
+      - "8404:8404"   # Interface Web Stats HAProxy (/stats)
+      - "8405:8405"   # Métriques natives Prometheus (/metrics)
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      - caddy-1
+      - caddy-2
+    networks:
+      - chain-net
+    restart: unless-stopped
+
+  caddy-1:
+    image: caddy:2.8-alpine
+    container_name: sujet-b-caddy-1
+    environment:
+      - CADDY_NODE_ID=caddy-1
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/site:/srv/www:ro
+      - caddy1-data:/data
+      - caddy1-config:/config
+    depends_on:
+      - backend-1
+      - backend-2
+      - backend-3
+    networks:
+      - chain-net
+    restart: unless-stopped
+
+  caddy-2:
+    image: caddy:2.8-alpine
+    container_name: sujet-b-caddy-2
+    environment:
+      - CADDY_NODE_ID=caddy-2
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/site:/srv/www:ro
+      - caddy2-data:/data
+      - caddy2-config:/config
+    depends_on:
+      - backend-1
+      - backend-2
+      - backend-3
+    networks:
+      - chain-net
+    restart: unless-stopped
+
+  backend-1:
+    build:
+      context: ../shared/backend
+      dockerfile: Dockerfile
+    container_name: sujet-b-backend-1
+    environment:
+      - PORT=3000
+      - INSTANCE_ID=backend-1
+      - SERVICE_NAME=sujet-b-api
+    networks:
+      - chain-net
+    restart: unless-stopped
+
+  backend-2:
+    build:
+      context: ../shared/backend
+      dockerfile: Dockerfile
+    container_name: sujet-b-backend-2
+    environment:
+      - PORT=3000
+      - INSTANCE_ID=backend-2
+      - SERVICE_NAME=sujet-b-api
+    networks:
+      - chain-net
+    restart: unless-stopped
+
+  backend-3:
+    build:
+      context: ../shared/backend
+      dockerfile: Dockerfile
+    container_name: sujet-b-backend-3
+    environment:
+      - PORT=3000
+      - INSTANCE_ID=backend-3
+      - SERVICE_NAME=sujet-b-api
+    networks:
+      - chain-net
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: sujet-b-prometheus
+    ports:
+      - "9092:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - haproxy
+      - caddy-1
+      - caddy-2
+    networks:
+      - chain-net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: sujet-b-grafana
+    ports:
+      - "3002:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - chain-net
+    restart: unless-stopped
+
+volumes:
+  caddy1-data:
+  caddy1-config:
+  caddy2-data:
+  caddy2-config:
+
+networks:
+  chain-net:
+    driver: bridge

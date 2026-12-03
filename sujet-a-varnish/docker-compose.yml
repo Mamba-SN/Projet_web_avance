@@ -1,0 +1,115 @@
+services:
+  varnish:
+    build:
+      context: ./varnish
+      dockerfile: Dockerfile
+    container_name: sujet-a-varnish
+    ports:
+      - "8081:80"
+    volumes:
+      - ./varnish/default.vcl:/etc/varnish/default.vcl:ro
+      - varnish-vsm:/var/lib/varnish
+    depends_on:
+      waf:
+        condition: service_healthy
+    networks:
+      - perimeter-net
+    restart: unless-stopped
+
+  varnish-exporter:
+    image: jonnenauha/prometheus_varnish_exporter:1.6.1
+    container_name: sujet-a-varnish-exporter
+    command:
+      - "-n"
+      - "/var/lib/varnish/varnishd"
+      - "-web.listen-address=:9131"
+    volumes:
+      - varnish-vsm:/var/lib/varnish:ro
+    depends_on:
+      - varnish
+    networks:
+      - perimeter-net
+    restart: unless-stopped
+
+  waf:
+    image: owasp/modsecurity-crs:nginx
+    container_name: sujet-a-waf-modsecurity
+    environment:
+      - PORT=8080
+      - BACKEND=http://backend:3000
+      - SERVER_NAME=localhost
+      - MODSEC_RULE_ENGINE=On
+      - PARANOIA=1
+      - ANOMALY_INBOUND=5
+      - ANOMALY_OUTBOUND=4
+      - MODSEC_AUDIT_LOG_FORMAT=JSON
+      - PROXY=1
+    ports:
+      # Exposé en local uniquement pour comparer/tester le WAF directement si besoin
+      - "127.0.0.1:8082:8080"
+    volumes:
+      - ./waf/custom-rules.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks:
+      - perimeter-net
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ../shared/backend
+      dockerfile: Dockerfile
+    container_name: sujet-a-backend
+    environment:
+      - PORT=3000
+      - INSTANCE_ID=sujet-a-backend-1
+      - SERVICE_NAME=sujet-a-api
+    networks:
+      - perimeter-net
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: sujet-a-prometheus
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - varnish-exporter
+      - backend
+    networks:
+      - perimeter-net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: sujet-a-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - perimeter-net
+    restart: unless-stopped
+
+volumes:
+  varnish-vsm:
+
+networks:
+  perimeter-net:
+    driver: bridge

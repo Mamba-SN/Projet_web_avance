@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: "Sujet B - HAProxy + Caddy"
+    orgId: 1
+    folder: "Sujet B - HAProxy + Caddy"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    options:
+      path: /etc/grafana/provisioning/dashboards

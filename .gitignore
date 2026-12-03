@@ -1,0 +1,17 @@
+# Dépendances Node.js
+node_modules/
+npm-debug.log*
+
+# Fichiers d'environnement locaux
+.env
+.env.local
+
+# Logs et artefacts temporaires
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

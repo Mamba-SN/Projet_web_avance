@@ -1,0 +1,64 @@
+{
+	# API d'administration interne (réseau Docker uniquement) pour exposer /metrics à Prometheus
+	admin 0.0.0.0:2019
+	servers {
+		metrics
+	}
+}
+
+# Routage applicatif avancé partagé entre HTTPS (terminaison TLS) et HTTP (L7)
+(app_routes) {
+	encode zstd gzip
+
+	header {
+		X-Caddy-Node {$CADDY_NODE_ID:caddy-node}
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Healthcheck dédié à HAProxy
+	handle /health {
+		respond "OK - {$CADDY_NODE_ID:caddy-node}" 200
+	}
+
+	# Routage API v1 vers le pool de backends Node.js avec healthchecks actifs
+	handle /api/* {
+		reverse_proxy backend-1:3000 backend-2:3000 backend-3:3000 {
+			lb_policy round_robin
+			health_uri /health
+			health_interval 5s
+			health_timeout 2s
+			header_up X-Caddy-Node {$CADDY_NODE_ID:caddy-node}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	# Documentation OpenAPI & Swagger/HTML
+	handle /docs* {
+		reverse_proxy backend-1:3000 backend-2:3000 backend-3:3000
+	}
+
+	handle /openapi.yaml {
+		reverse_proxy backend-1:3000 backend-2:3000 backend-3:3000
+	}
+
+	# Page statique d'accueil servie directement par Caddy
+	handle {
+		root * /srv/www
+		file_server
+	}
+}
+
+# Terminaison TLS automatique (CA interne locale pour développement / démo)
+https://localhost, https://app.local {
+	tls internal
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	import app_routes
+}
+
+# Entrée HTTP pour le mode L7 derrière HAProxy
+:80 {
+	import app_routes
+}

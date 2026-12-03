@@ -1,0 +1,78 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "title": "HAProxy — Sessions & Requêtes par Frontend (L4/L7)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum by (proxy) (rate(haproxy_frontend_sessions_total[1m]))",
+          "legendFormat": "{{proxy}} sessions/s",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "title": "HAProxy — État des serveurs Caddy (1 = UP, 0 = DOWN)",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "haproxy_server_status{proxy=~\"caddy_.*\"}",
+          "legendFormat": "{{proxy}} / {{server}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "id": 3,
+      "title": "Caddy — Requêtes HTTP/TLS par nœud Caddy",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum by (instance) (rate(caddy_http_requests_total[1m]))",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "id": 4,
+      "title": "Backends API — Répartition de charge entre réplicas",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum by (instance) (rate(backend_http_requests_total[1m]))",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["haproxy", "caddy", "tls", "observability", "sujet-b"],
+  "templating": { "list": [] },
+  "time": { "from": "now-15m", "to": "now" },
+  "title": "Sujet B — HAProxy + Caddy en chaîne (L4/L7, TLS & Backends)",
+  "uid": "sujet-b-haproxy-caddy",
+  "version": 1
+}

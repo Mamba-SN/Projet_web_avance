@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "haproxy"
+    static_configs:
+      - targets: ["haproxy:8405"]
+
+  - job_name: "caddy"
+    static_configs:
+      - targets: ["caddy-1:2019", "caddy-2:2019"]
+
+  - job_name: "backends"
+    static_configs:
+      - targets: ["backend-1:3000", "backend-2:3000", "backend-3:3000"]

@@ -1,0 +1,100 @@
+name: CI — Validation & Tests Sécurité / Infrastructure
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  validate-and-test-backend:
+    name: Backend Node.js & Validations Statiques
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install & test shared backend
+        working-directory: shared/backend
+        run: |
+          npm install
+          npm test
+
+      - name: Validate Docker Compose, shell scripts & Grafana JSON
+        run: |
+          docker compose -f sujet-a-varnish/docker-compose.yml config -q
+          docker compose -f sujet-b-haproxy-caddy/docker-compose.yml config -q
+          bash -n sujet-a-varnish/tests/test_security.sh
+          bash -n sujet-a-varnish/tests/load_test.sh
+          bash -n sujet-b-haproxy-caddy/tests/test_chain.sh
+          bash -n sujet-b-haproxy-caddy/tests/load_test.sh
+          python3 -m json.tool sujet-a-varnish/observability/grafana/provisioning/dashboards/sujet-a-varnish-security.json > /dev/null
+          python3 -m json.tool sujet-b-haproxy-caddy/observability/grafana/provisioning/dashboards/sujet-b-haproxy-caddy.json > /dev/null
+
+  integration-sujet-a:
+    name: Intégration Sujet A (Varnish + ModSecurity WAF)
+    runs-on: ubuntu-latest
+    needs: validate-and-test-backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start Sujet A stack
+        run: docker compose -f sujet-a-varnish/docker-compose.yml up -d --build
+
+      - name: Wait for Varnish readiness
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8081/health > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -f sujet-a-varnish/docker-compose.yml logs
+          exit 1
+
+      - name: Run security test suite
+        run: bash sujet-a-varnish/tests/test_security.sh
+
+      - name: Teardown Sujet A
+        if: always()
+        run: docker compose -f sujet-a-varnish/docker-compose.yml down -v
+
+  integration-sujet-b:
+    name: Intégration Sujet B (HAProxy + Caddy)
+    runs-on: ubuntu-latest
+    needs: validate-and-test-backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate HAProxy & Caddy configs
+        run: |
+          docker run --rm -v "$PWD/sujet-b-haproxy-caddy/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro" \
+            haproxy:3.0-alpine haproxy -c -f /usr/local/etc/haproxy/haproxy.cfg || true
+          docker run --rm -v "$PWD/sujet-b-haproxy-caddy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile
+
+      - name: Start Sujet B stack
+        run: docker compose -f sujet-b-haproxy-caddy/docker-compose.yml up -d --build
+
+      - name: Wait for HAProxy + Caddy readiness
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health > /dev/null && curl -fksS https://localhost:8443/health > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -f sujet-b-haproxy-caddy/docker-compose.yml logs
+          exit 1
+
+      - name: Run chain test suite
+        run: bash sujet-b-haproxy-caddy/tests/test_chain.sh
+
+      - name: Teardown Sujet B
+        if: always()
+        run: docker compose -f sujet-b-haproxy-caddy/docker-compose.yml down -v

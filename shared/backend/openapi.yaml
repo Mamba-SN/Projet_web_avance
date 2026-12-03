@@ -1,0 +1,110 @@
+openapi: 3.0.3
+info:
+  title: Projet Web Avancé — Backend API
+  version: 1.0.0
+  description: |
+    API REST légère servant de cible applicative pour les deux architectures du projet :
+    - Sujet A : Sécurité du périmètre avec Varnish + ModSecurity WAF
+    - Sujet B : HAProxy (L4/L7) + Caddy (TLS & routage) en chaîne
+servers:
+  - url: http://localhost:8081
+    description: Sujet A — Entrée Varnish + WAF
+  - url: https://localhost:8443
+    description: Sujet B — Entrée HAProxy L4 (TLS terminé par Caddy)
+  - url: http://localhost:8080
+    description: Sujet B — Entrée HAProxy L7 HTTP
+paths:
+  /health:
+    get:
+      summary: Vérification de santé du service
+      tags: [Observabilité]
+      responses:
+        '200':
+          description: Service opérationnel
+  /api/v1/info:
+    get:
+      summary: Informations sur l'instance backend et les en-têtes proxy
+      tags: [Diagnostic]
+      responses:
+        '200':
+          description: Métadonnées de l'instance et en-têtes X-Forwarded-*
+  /api/v1/items:
+    get:
+      summary: Liste des composants (réponse cacheable 60s)
+      tags: [Items]
+      responses:
+        '200':
+          description: Liste des éléments
+    post:
+      summary: Créer un nouvel élément
+      tags: [Items]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  example: "CrowdSec"
+                category:
+                  type: string
+                  example: "security"
+                status:
+                  type: string
+                  example: "active"
+      responses:
+        '201':
+          description: Élément créé
+        '400':
+          description: Requête invalide
+  /api/v1/items/{id}:
+    get:
+      summary: Récupérer un élément par identifiant
+      tags: [Items]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Élément trouvé
+        '404':
+          description: Élément introuvable
+  /api/v1/search:
+    get:
+      summary: Rechercher des éléments (cible de démonstration WAF SQLi/XSS)
+      tags: [Items]
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Résultats de recherche
+        '403':
+          description: Requête bloquée par Varnish ou le WAF ModSecurity
+        '429':
+          description: Rate-limit Varnish atteint
+  /admin/status:
+    get:
+      summary: Endpoint d'administration restreint par ACL Varnish
+      tags: [Admin]
+      responses:
+        '200':
+          description: Statut interne (uniquement si IP autorisée par ACL)
+        '403':
+          description: Accès refusé par ACL Varnish
+  /metrics:
+    get:
+      summary: Métriques Prometheus du backend
+      tags: [Observabilité]
+      responses:
+        '200':
+          description: Métriques au format OpenMetrics / Prometheus

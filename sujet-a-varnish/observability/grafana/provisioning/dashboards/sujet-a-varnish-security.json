@@ -1,0 +1,88 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "title": "Varnish — Requêtes entrantes / s",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "rate(varnish_main_client_req[1m])",
+          "legendFormat": "Client Req/s",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "title": "Varnish — Cache Hit Ratio",
+      "type": "gauge",
+      "targets": [
+        {
+          "expr": "rate(varnish_main_cache_hit[5m]) / clamp_min(rate(varnish_main_cache_hit[5m]) + rate(varnish_main_cache_miss[5m]), 0.0001)",
+          "legendFormat": "Hit Ratio",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "id": 3,
+      "title": "Varnish — Réponses synthétiques (403 ACL / 429 Rate-Limit)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "rate(varnish_main_s_synth[1m])",
+          "legendFormat": "Synth blocks/s (403/405/429)",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(varnish_main_cache_hit[1m])",
+          "legendFormat": "Cache HIT/s",
+          "refId": "B"
+        },
+        {
+          "expr": "rate(varnish_main_cache_miss[1m])",
+          "legendFormat": "Cache MISS/s",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "id": 4,
+      "title": "Backend API — Requêtes par code HTTP (après filtrage Varnish + WAF)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum by (status_code) (rate(backend_http_requests_total[1m]))",
+          "legendFormat": "HTTP {{status_code}}",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["varnish", "waf", "security", "sujet-a"],
+  "templating": { "list": [] },
+  "time": { "from": "now-15m", "to": "now" },
+  "title": "Sujet A — Sécurité du Périmètre (Varnish + WAF)",
+  "uid": "sujet-a-varnish-security",
+  "version": 1
+}
