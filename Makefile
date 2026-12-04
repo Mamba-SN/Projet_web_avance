@@ -8,7 +8,10 @@ help: ## Affiche l'aide des commandes disponibles
 
 # --- Sujet A : Varnish + ModSecurity WAF ---
 up-a: ## Démarre l'environnement Sujet A (Varnish + WAF + Prometheus + Grafana)
-	$(COMPOSE_A) up -d --build
+	docker build --network=host -t sujet-a-backend:local shared/backend
+	docker build --network=host -t sujet-a-varnish:local sujet-a-varnish/varnish
+	docker build --network=host -t sujet-a-varnish-exporter:local sujet-a-varnish/varnish-exporter
+	$(COMPOSE_A) up -d
 
 down-a: ## Arrête l'environnement Sujet A
 	$(COMPOSE_A) down -v
