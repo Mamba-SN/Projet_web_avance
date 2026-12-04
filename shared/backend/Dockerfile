@@ -2,13 +2,10 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-# Installation des dépendances de production uniquement
+# Copie du manifeste et des dépendances (réutilise node_modules si déjà présent localement)
 COPY package.json ./
-RUN npm install --omit=dev && npm cache clean --force
-
-# Copie du code applicatif et du contrat OpenAPI
-COPY src/ ./src/
-COPY openapi.yaml ./openapi.yaml
+COPY . ./
+RUN if [ ! -d node_modules ]; then npm install --omit=dev && npm cache clean --force; fi
 
 # Utilisateur non-root pour la sécurité
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup

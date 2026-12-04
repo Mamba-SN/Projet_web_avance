@@ -17,12 +17,15 @@ services:
     restart: unless-stopped
 
   varnish-exporter:
-    image: jonnenauha/prometheus_varnish_exporter:1.6.1
+    build:
+      context: ./varnish-exporter
+      dockerfile: Dockerfile
     container_name: sujet-a-varnish-exporter
     command:
       - "-n"
       - "/var/lib/varnish/varnishd"
       - "-web.listen-address=:9131"
+      - "-no-exit"
     volumes:
       - varnish-vsm:/var/lib/varnish:ro
     depends_on:

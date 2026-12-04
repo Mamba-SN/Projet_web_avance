@@ -4,8 +4,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 # Installation de Varnish et varnish-modules (inclut vmod_vsthrottle) depuis le même dépôt Debian
 # pour garantir la compatibilité ABI sans compilation lourde.
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
+RUN apt-get -o Acquire::ForceIPv4=true update && \
+    apt-get -o Acquire::ForceIPv4=true install -y --no-install-recommends \
       varnish \
       varnish-modules \
       curl \
