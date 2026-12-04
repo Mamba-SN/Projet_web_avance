@@ -190,6 +190,6 @@ sub vcl_synth {
         set resp.http.Retry-After = "15";
     }
 
-    synthetic({"{"error": ""} + resp.reason + {"", "status": } + resp.status + {", "source": "varnish-perimeter"}"});
+    synthetic({"{ "error": ""} + resp.reason + {"", "status": "} + resp.status + {", "source": "varnish-perimeter" }"});
     return (deliver);
 }
